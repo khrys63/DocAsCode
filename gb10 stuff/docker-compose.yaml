@@ -1,0 +1,124 @@
+services:
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.ollama.rule=Host(`ollama.mycompany.net`)"
+      - "traefik.http.routers.ollama.entrypoints=websecure"
+      - "traefik.http.services.ollama.loadbalancer.server.port=11434"
+    volumes:
+      - /home/admin/ollama:/root/.ollama
+    environment:
+      # - HTTPS_PROXY=10.180.61.112:1080
+      - OLLAMA_CONTEXT_LENGTH=30000
+      - NVIDIA_VISIBLE_DEVICES=all
+      - OLLAMA_HOST=0.0.0.0:11434
+    networks:
+      - traefik-network
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: open-webui
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.open-webui.rule=Host(`webui.ollama.mycompany.net`)"
+      - "traefik.http.routers.open-webui.entrypoints=websecure"
+      - "traefik.http.services.open-webui.loadbalancer.server.port=8080"
+    volumes:
+      - /home/admin/open-webui:/app/backend/data
+    environment:
+      - WEBUI_AUTH=False
+      - OLLAMA_BASE_URL=ollama:11434
+    networks:
+      - traefik-network
+
+  anythingllm:
+    image: mintplexlabs/anythingllm:latest
+    container_name: anythingllm
+    restart: unless-stopped
+    cap_add:
+    - SYS_ADMIN
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.anythingllm.rule=Host(`anythingllm.mycompany.net`)"
+      - "traefik.http.routers.anythingllm.entrypoints=websecure"
+      - "traefik.http.services.anythingllm.loadbalancer.server.port=3001"
+    volumes:
+      - /home/admin/anythingllm:/app/server/storage
+      - /home/admin/anythingllm/.env:/app/server/.env
+    environment:
+      - STORAGE_DIR=/app/server/storage
+    networks:
+      - traefik-network
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  traefik:
+    image: traefik:v3.6
+    container_name: traefik
+    restart: unless-stopped
+    command:
+      # Common Properties
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      - "--entrypoints.web.http.redirections.entryPoint.to=websecure"
+      - "--entrypoints.web.http.redirections.entryPoint.scheme=https"
+      # SSL/TLS Properties
+      - "--entrypoints.websecure.http.tls.certResolver=letsencrypt"
+      - "--entrypoints.websecure.http.tls.domains[0].main=mycompany.net"
+      - "--entrypoints.websecure.http.tls.domains[0].sans=*.mycompany.net"
+      - "--certificatesresolvers.letsencrypt.acme.email=contact@mycompany.net"
+      - "--certificatesresolvers.letsencrypt.acme.storage=/var/tmp/acme.json"
+      - "--certificatesresolvers.letsencrypt.acme.dnschallenge.provider=designate"
+      - "--certificatesresolvers.letsencrypt.acme.dnschallenge.delayBeforeCheck=60"
+    ports:
+      - 443:443
+      - 80:80
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      - OS_APPLICATION_CREDENTIAL_ID={Creds}
+      - OS_APPLICATION_CREDENTIAL_SECRET={secret}
+      - OS_AUTH_TYPE=v3applicationcredential
+      - OS_AUTH_URL=https://keystone.mycompany.net
+      - OS_REGION_NAME=RegionOne
+      - DESIGNATE_TTL=30
+    networks:
+      - traefik-network
+
+  dashboard:
+    image: alpine/socat
+    command: "TCP-LISTEN:80,fork,reuseaddr TCP-CONNECT:host.docker.internal:11001"
+    extra_hosts:
+      - "host.docker.internal:172.18.0.1"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dashboard.rule=Host(`dashboard.mycompany.net`)"
+      - "traefik.http.routers.dashboard.entrypoints=websecure"
+      - "traefik.http.services.dashboard.loadbalancer.server.port=80"
+    networks:
+      - traefik-network
+    restart: unless-stopped
+
+networks:
+  traefik-network:
+      driver: "bridge"
+      name: "traefik-network"
