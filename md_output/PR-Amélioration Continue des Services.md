@@ -61,12 +61,10 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed non risus. Suspendi
 
 ## Un chapitre avec un tableau
 
-
 | Col A | Col B |
 |---|---|
 | 1-1 | 1-2 |
 | 2-1 | 2-2 |
-
 
 ## Texte convertilors du pasage en MD
 
