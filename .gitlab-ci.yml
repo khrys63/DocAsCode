@@ -1,0 +1,13 @@
+
+stages:
+  - build
+
+build:
+  image: alpine:3.22
+  stage: build
+  script:
+    - apk add --no-cache typst
+    - sh go.sh
+  artifacts:
+    paths:
+      - build/*.pdf

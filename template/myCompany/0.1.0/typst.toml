@@ -1,0 +1,15 @@
+[package]
+name = "myCompany"
+version = "0.1.0"
+entrypoint = "lib.typ"
+authors = ["John Doe"]
+license = "MIT-0"
+description = "Template écrit pour les documents de la société MyCompany"
+repository = "https://mygitlab.mycompany.local"
+keywords = ["MyCompany", "doc"]
+categories = ["layout", "report"]
+compiler = "0.13.0"
+
+[template]
+path = "template"
+entrypoint = "main.typ"
